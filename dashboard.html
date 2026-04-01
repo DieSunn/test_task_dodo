@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Детекция столика — Отчёт</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:      #0a0a0f;
+    --surface: #13131a;
+    --border:  #1e1e2e;
+    --accent:  #22c55e;
+    --red:     #ef4444;
+    --amber:   #f59e0b;
+    --text:    #e2e8f0;
+    --muted:   #64748b;
+    --mono:    'DM Mono', monospace;
+    --sans:    'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 40px 24px 80px;
+  }
+
+  /* ── Header ── */
+  .header {
+    max-width: 1100px;
+    margin: 0 auto 48px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 28px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .header-title {
+    font-size: clamp(1.6rem, 4vw, 2.6rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  .header-title span { color: var(--accent); }
+  .header-meta {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: right;
+    line-height: 1.8;
+  }
+
+  /* ── KPI cards ── */
+  .kpi-grid {
+    max-width: 1100px;
+    margin: 0 auto 40px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .kpi:hover { border-color: var(--accent); }
+  .kpi::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--kpi-color, var(--accent));
+  }
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 2rem;
+    font-weight: 500;
+    color: var(--kpi-color, var(--accent));
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .kpi-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+  }
+
+  /* ── Charts ── */
+  .charts {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 720px) {
+    .charts { grid-template-columns: 1fr; }
+  }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+  }
+  .chart-card.wide { grid-column: 1 / -1; }
+  .chart-title {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  /* ── Event log ── */
+  .log-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+  }
+  .log-table th {
+    text-align: left;
+    color: var(--muted);
+    font-weight: 400;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .log-table td {
+    padding: 7px 12px;
+    border-bottom: 1px solid #1a1a28;
+  }
+  .log-table tr:last-child td { border-bottom: none; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 500;
+  }
+  .badge-empty    { background: #052e16; color: var(--accent); }
+  .badge-occupied { background: #450a0a; color: var(--red);    }
+  .badge-approach { background: #451a03; color: var(--amber);  }
+
+  /* ── Footer ── */
+  .footer {
+    max-width: 1100px;
+    margin: 48px auto 0;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <h1 class="header-title">Table<br><span>Detection</span> Report</h1>
+  <div class="header-meta">
+    <div>video: video2.mp4</div>
+    <div>detector: YOLOv8n + ByteTrack (conf=0.4)</div>
+    <div>roi: x=493 y=538 w=505 h=521</div>
+  </div>
+</header>
+
+<div class="kpi-grid">
+  <div class="kpi" style="--kpi-color: var(--text)">
+    <div class="kpi-value">12</div>
+    <div class="kpi-label">Всего событий</div>
+  </div>
+  <div class="kpi" style="--kpi-color: var(--accent)">
+    <div class="kpi-value">6</div>
+    <div class="kpi-label">Table Empty</div>
+  </div>
+  <div class="kpi" style="--kpi-color: var(--red)">
+    <div class="kpi-value">0</div>
+    <div class="kpi-label">Table Occupied</div>
+  </div>
+  <div class="kpi" style="--kpi-color: var(--amber)">
+    <div class="kpi-value">6</div>
+    <div class="kpi-label">Person Approach</div>
+  </div>
+  <div class="kpi" style="--kpi-color: #818cf8">
+    <div class="kpi-value">3.4<small style="font-size:.9rem">s</small></div>
+    <div class="kpi-label">Среднее ожидание</div>
+  </div>
+  <div class="kpi" style="--kpi-color: #38bdf8">
+    <div class="kpi-value">1.73<small style="font-size:.9rem">s</small></div>
+    <div class="kpi-label">Мин. ожидание</div>
+  </div>
+  <div class="kpi" style="--kpi-color: #fb923c">
+    <div class="kpi-value">5.33<small style="font-size:.9rem">s</small></div>
+    <div class="kpi-label">Макс. ожидание</div>
+  </div>
+</div>
+
+<div class="charts">
+
+  <!-- Timeline событий -->
+  <div class="chart-card wide">
+    <div class="chart-title">Timeline событий</div>
+    <canvas id="timelineChart" height="80"></canvas>
+  </div>
+
+  <!-- Распределение времён ожидания -->
+  <div class="chart-card">
+    <div class="chart-title">Времена ожидания (сек)</div>
+    <canvas id="waitChart"></canvas>
+  </div>
+
+  <!-- Распределение событий по типу -->
+  <div class="chart-card">
+    <div class="chart-title">Распределение событий</div>
+    <canvas id="donutChart"></canvas>
+  </div>
+
+  <!-- Лог событий -->
+  <div class="chart-card wide">
+    <div class="chart-title">Лог событий</div>
+    <div style="max-height:320px; overflow-y:auto;">
+      <table class="log-table">
+        <thead>
+          <tr>
+            <th>Frame</th>
+            <th>Timestamp</th>
+            <th>Event</th>
+          </tr>
+        </thead>
+        <tbody id="eventLog"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<div class="footer">
+  Сгенерировано автоматически · table_detector
+</div>
+
+<script>
+const EVENTS = [{"frame":6,"timestamp_sec":0.4,"event":"PERSON_APPROACH","track_ids":"[1]"},{"frame":2534,"timestamp_sec":168.93,"event":"TABLE_EMPTY","track_ids":"[1]"},{"frame":2605,"timestamp_sec":173.67,"event":"PERSON_APPROACH","track_ids":"[1]"},{"frame":2617,"timestamp_sec":174.47,"event":"TABLE_EMPTY","track_ids":"[1]"},{"frame":2662,"timestamp_sec":177.47,"event":"PERSON_APPROACH","track_ids":"[1]"},{"frame":2671,"timestamp_sec":178.07,"event":"TABLE_EMPTY","track_ids":"[1]"},{"frame":2704,"timestamp_sec":180.27,"event":"PERSON_APPROACH","track_ids":"[1]"},{"frame":2758,"timestamp_sec":183.87,"event":"TABLE_EMPTY","track_ids":"[20]"},{"frame":2838,"timestamp_sec":189.2,"event":"PERSON_APPROACH","track_ids":"[25, 20]"},{"frame":2890,"timestamp_sec":192.67,"event":"TABLE_EMPTY","track_ids":"[25]"},{"frame":2916,"timestamp_sec":194.4,"event":"PERSON_APPROACH","track_ids":"[25]"},{"frame":2939,"timestamp_sec":195.93,"event":"TABLE_EMPTY","track_ids":"[]"}];
+const TIMELINE_DATASETS = [{"label": "TABLE_EMPTY", "data": [{"x": 168.93, "y": 1}, {"x": 174.47, "y": 1}, {"x": 178.07, "y": 1}, {"x": 183.87, "y": 1}, {"x": 192.67, "y": 1}, {"x": 195.93, "y": 1}], "backgroundColor": "#22c55e", "pointRadius": 8, "pointHoverRadius": 11}, {"label": "TABLE_OCCUPIED", "data": [], "backgroundColor": "#ef4444", "pointRadius": 8, "pointHoverRadius": 11}, {"label": "PERSON_APPROACH", "data": [{"x": 0.4, "y": 1}, {"x": 173.67, "y": 1}, {"x": 177.47, "y": 1}, {"x": 180.27, "y": 1}, {"x": 189.2, "y": 1}, {"x": 194.4, "y": 1}], "backgroundColor": "#f59e0b", "pointRadius": 8, "pointHoverRadius": 11}];
+const WAIT_LABELS = ["#1", "#2", "#3", "#4", "#5"];
+const WAIT_VALUES = [4.74, 3.0, 2.2, 5.33, 1.73];
+
+const gridColor  = 'rgba(255,255,255,0.05)';
+const tickColor  = '#475569';
+const baseFont   = { family: 'DM Mono, monospace', size: 11 };
+
+// ── Timeline ──────────────────────────────────────────────
+new Chart(document.getElementById('timelineChart'), {
+  type: 'scatter',
+  data: { datasets: TIMELINE_DATASETS },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { labels: { color: '#94a3b8', font: baseFont } },
+      tooltip: {
+        callbacks: {
+          label: ctx => `${ctx.dataset.label} @ ${ctx.parsed.x}s`
+        }
+      }
+    },
+    scales: {
+      x: {
+        title: { display: true, text: 'Время (сек)', color: tickColor, font: baseFont },
+        ticks: { color: tickColor, font: baseFont },
+        grid:  { color: gridColor },
+      },
+      y: {
+        display: false,
+        min: 0.5, max: 1.5,
+      }
+    }
+  }
+});
+
+// ── Wait times bar ────────────────────────────────────────
+if (WAIT_VALUES.length > 0) {
+  new Chart(document.getElementById('waitChart'), {
+    type: 'bar',
+    data: {
+      labels: WAIT_LABELS,
+      datasets: [{
+        label: 'Ожидание (сек)',
+        data: WAIT_VALUES,
+        backgroundColor: 'rgba(99, 102, 241, 0.7)',
+        borderColor:     'rgba(99, 102, 241, 1)',
+        borderWidth: 1,
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: tickColor, font: baseFont }, grid: { color: gridColor } },
+        y: { ticks: { color: tickColor, font: baseFont }, grid: { color: gridColor } }
+      }
+    }
+  });
+} else {
+  document.getElementById('waitChart').parentElement.innerHTML +=
+    '<p style="color:#475569;font-size:.8rem;margin-top:12px">Нет данных о временах ожидания</p>';
+}
+
+// ── Donut ─────────────────────────────────────────────────
+const eventCounts = {};
+EVENTS.forEach(e => { eventCounts[e.event] = (eventCounts[e.event] || 0) + 1; });
+new Chart(document.getElementById('donutChart'), {
+  type: 'doughnut',
+  data: {
+    labels: Object.keys(eventCounts),
+    datasets: [{
+      data: Object.values(eventCounts),
+      backgroundColor: ['#22c55e', '#ef4444', '#f59e0b', '#818cf8'],
+      borderWidth: 0,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: { color: '#94a3b8', font: baseFont, padding: 16 }
+      }
+    }
+  }
+});
+
+// ── Event log table ───────────────────────────────────────
+const badgeClass = {
+  TABLE_EMPTY:    'badge-empty',
+  TABLE_OCCUPIED: 'badge-occupied',
+  PERSON_APPROACH: 'badge-approach',
+};
+const tbody = document.getElementById('eventLog');
+EVENTS.forEach(e => {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${e.frame}</td>
+    <td>${e.timestamp_sec}s</td>
+    <td><span class="badge ${badgeClass[e.event] || ''}">${e.event}</span></td>
+  `;
+  tbody.appendChild(tr);
+});
+</script>
+
+</body>
+</html>
